@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import { Routes, Route, Navigate, useNavigate, useMatch } from 'react-router-dom';
+import { PROJECTS } from './data/portfolio';
 import { useTheme } from './hooks/useTheme';
 import { useAmbientAudio } from './hooks/useAmbientAudio';
 import { AmbientBackground } from './components/AmbientBackground';
@@ -12,11 +14,23 @@ import { SearchModal, ResumeModal, AvatarLightbox } from './components/Modals';
 export default function App() {
   const { theme, toggleTheme } = useTheme();
   const { isSoundOn, toggleSound } = useAmbientAudio(theme);
+  const navigate = useNavigate();
 
-  const [selectedProject, setSelectedProject] = useState(null);
+  const projectMatch = useMatch('/projects/:projectId');
+  const activeProject = projectMatch
+    ? PROJECTS.find((p) => p.id === projectMatch.params.projectId) || null
+    : null;
+
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isResumeOpen, setIsResumeOpen] = useState(false);
   const [isAvatarOpen, setIsAvatarOpen] = useState(false);
+
+  // Sync document title with current route
+  useEffect(() => {
+    document.title = activeProject
+      ? `${activeProject.title} — Abhijeet Panigrahi`
+      : 'Abhijeet Panigrahi — Software Engineer';
+  }, [activeProject]);
 
   // Global Cmd/Ctrl + K shortcut for Search
   useEffect(() => {
@@ -29,6 +43,10 @@ export default function App() {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
+
+  const handleSelectProject = (project) => {
+    navigate(`/projects/${project.id}`);
+  };
 
   return (
     <div className="min-h-screen w-full bg-gradient-to-br from-[#E4DFD4] via-[#DBD4C6] to-[#D2CBB9] p-3 sm:p-5 lg:p-8 flex items-center justify-center transition-colors duration-500 dark:from-[#0B0E14] dark:via-[#080B10] dark:to-[#05070A]">
@@ -44,45 +62,58 @@ export default function App() {
           isSoundOn={isSoundOn}
           onToggleSound={toggleSound}
           onOpenSearch={() => setIsSearchOpen(true)}
-          activeProject={selectedProject}
-          onBackToPortfolio={() => setSelectedProject(null)}
+          activeProject={activeProject}
+          onBackToPortfolio={() => navigate('/')}
         />
 
-        {selectedProject ? (
-          <CaseStudyPage
-            project={selectedProject}
-            onBack={() => setSelectedProject(null)}
+        <Routes>
+          <Route
+            path="/"
+            element={
+              /* Golden-Ratio Two-Column Split (1 : 1.618 -> ~38.2% : 61.8%) */
+              <main className="relative z-10 grid grid-cols-1 gap-8 px-6 pt-3 pb-8 sm:px-9 sm:pb-10 lg:grid-cols-[1fr_auto_1.618fr] lg:gap-10 lg:px-11 lg:pt-4 lg:pb-11">
+                <ProfileSidebar
+                  onOpenResume={() => setIsResumeOpen(true)}
+                  onOpenAvatar={() => setIsAvatarOpen(true)}
+                />
+
+                {/* Vertical Hairline Divider */}
+                <div
+                  aria-hidden="true"
+                  className="hidden lg:block w-px self-stretch bg-gradient-to-b from-transparent via-[#2A2825]/12 to-transparent dark:via-white/12"
+                />
+
+                <div className="min-w-0">
+                  <ProjectsSection onSelectProject={handleSelectProject} />
+                  <SkillsSection />
+                </div>
+              </main>
+            }
           />
-        ) : (
-          /* Golden-Ratio Two-Column Split (1 : 1.618 -> ~38.2% : 61.8%) */
-          <main className="relative z-10 grid grid-cols-1 gap-8 px-6 pt-3 pb-8 sm:px-9 sm:pb-10 lg:grid-cols-[1fr_auto_1.618fr] lg:gap-10 lg:px-11 lg:pt-4 lg:pb-11">
-            <ProfileSidebar
-              onOpenResume={() => setIsResumeOpen(true)}
-              onOpenAvatar={() => setIsAvatarOpen(true)}
-            />
 
-            {/* Vertical Hairline Divider */}
-            <div
-              aria-hidden="true"
-              className="hidden lg:block w-px self-stretch bg-gradient-to-b from-transparent via-[#2A2825]/12 to-transparent dark:via-white/12"
-            />
+          <Route
+            path="/projects/:projectId"
+            element={
+              activeProject ? (
+                <CaseStudyPage
+                  project={activeProject}
+                  onBack={() => navigate('/')}
+                />
+              ) : (
+                <Navigate to="/" replace />
+              )
+            }
+          />
 
-            <div className="min-w-0">
-              <ProjectsSection
-                onSelectProject={(project) => setSelectedProject(project)}
-              />
-
-              <SkillsSection />
-            </div>
-          </main>
-        )}
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
       </div>
 
       {/* Interactive Modals */}
       {isSearchOpen && (
         <SearchModal
           onClose={() => setIsSearchOpen(false)}
-          onSelectProject={(project) => setSelectedProject(project)}
+          onSelectProject={handleSelectProject}
           onOpenResume={() => setIsResumeOpen(true)}
         />
       )}
